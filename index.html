@@ -200,6 +200,12 @@ input:focus,select:focus{border-color:var(--pri);outline:none}
 .btn.danger{background:transparent;color:var(--red)}
 .btn.sm{width:auto;min-height:40px;display:inline-block}
 .btns{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px}
+.er{background:var(--sf2);border-radius:14px;padding:6px;margin-bottom:6px}
+.er .a{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 78px 40px;gap:6px}
+.er select{padding:10px 6px}
+.er .b{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:13px;color:var(--mute)}.er .b input{width:64px;text-align:center;padding:8px 4px;min-height:40px}
+.er input,.er select{background:var(--sf)}.er button{width:40px;height:46px;border-radius:10px;color:var(--mute);background:var(--sf)}
+.er .m{font-size:12px;color:var(--mute)}.er .m b{color:var(--ink)}
 .lr{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 40px;gap:6px;align-items:center;margin-bottom:6px}
 .lr.three{grid-template-columns:minmax(0,1.2fr) minmax(0,.9fr) minmax(0,1fr) 40px}
 .lr button{width:40px;height:40px;border-radius:10px;color:var(--mute);background:var(--sf2)}
@@ -358,7 +364,7 @@ let S=blank();
 function normalize(v){const b=blank();if(!v||typeof v!=='object')return b;
  const o={...b,...v,s:{...b.s,...(v.s||{})}};
  o.s.sides=(Array.isArray(o.s.sides)?o.s.sides:(o.s.side?[o.s.side]:[])).map(x=>typeof x==='string'?{name:x,amount:0,freq:'d'}:x).filter(x=>x&&x.name).map(x=>({name:String(x.name).trim().slice(0,20),amount:num(x.amount),freq:x.freq==='m'?'m':'d'}));
- o.exps=(Array.isArray(v.exps)?v.exps:[]).filter(x=>x&&x.name).map(x=>({id:x.id||uid(),name:String(x.name).slice(0,40),amount:num(x.amount)}));
+ o.exps=(Array.isArray(v.exps)?v.exps:[]).filter(x=>x&&x.name).map(x=>({id:x.id||uid(),name:String(x.name).slice(0,40),amount:num(x.amount),freq:x.freq==='d'?'d':'m',days:Math.min(31,Math.max(1,num(x.days)||30))}));
  const mo=x=>/^\d{4}-\d\d/.test(x||'')?String(x).slice(0,7):'';
  o.oneoffs=(Array.isArray(v.oneoffs)?v.oneoffs:[]).filter(x=>x&&x.name&&(x.due||x.month)).map(x=>({id:x.id||uid(),name:String(x.name).slice(0,40),amount:num(x.amount),due:/^\d{4}-\d\d-\d\d$/.test(x.due||'')?x.due:mo(x.month)+'-01',split:!!x.split&&!!mo(x.from)&&!!mo(x.to),from:mo(x.from),to:mo(x.to),created:mo(x.created)||mk(now())}));
  o.debts=(Array.isArray(v.debts)?v.debts:[]).filter(x=>x&&x.name).map(x=>({id:x.id||uid(),name:String(x.name).slice(0,40),kind:kindOf(x.kind).k,start:num(x.start),apr:num(x.apr),min:num(x.min),inst:num(x.inst!=null?x.inst:x.min),freq:x.freq==='d'?'d':'m',count:x.count==null||x.count===''?null:num(x.count),from:/^\d{4}-\d\d(-\d\d)?$/.test(x.from||'')?x.from:'',to:/^\d{4}-\d\d(-\d\d)?$/.test(x.to||'')?x.to:'',due:Math.min(31,Math.max(0,num(x.due)|0)),fixed:!!x.fixed,goal:x.goal==null||x.goal===''?null:num(x.goal),created:x.created||ymd(now())}));
@@ -388,7 +394,8 @@ function countFrom(f,t,freq){if(!f||!t||f>t)return 0;if(freq==='d')return Math.r
 function toFrom(f,c,freq){if(!f||!(c>0))return '';if(freq==='d'){const d=pd(f);return ymd(new Date(d.getFullYear(),d.getMonth(),d.getDate()+Math.ceil(c)-1))}return mk(addM(pd(f.slice(0,7)+'-01'),Math.ceil(c)-1))}
 function balanceOf(d){let b=d.start;for(const e of S.log)if(e.d===d.id){if(e.t==='pay')b-=e.a;else if(e.t==='charge')b+=e.a;else if(e.t==='adj')b+=e.delta||0}return Math.max(0,b)}
 function paidOf(d){return S.log.filter(e=>e.d===d.id&&e.t==='pay').reduce((x,e)=>x+e.a,0)}
-const sumExps=()=>S.exps.reduce((x,e)=>x+e.amount,0);
+const expM=e=>e.freq==='d'?e.amount*(e.days||30):e.amount;
+const sumExps=()=>S.exps.reduce((x,e)=>x+expM(e),0);
 function monthsBetween(a,b){const out=[];let d=pd(a+'-01');const e=pd(b+'-01');while(d<=e&&out.length<120){out.push(mk(d));d=addM(d,1)}return out}
 function oneShare(o,k){if(o.split&&o.from&&o.to&&o.from<=o.to){const ms=monthsBetween(o.from,o.to);return ms.includes(k)?o.amount/ms.length:0}
  const D=o.due.slice(0,7),c=o.created&&o.created<D?o.created:D,ms=monthsBetween(c,D);return ms.includes(k)?o.amount/ms.length:0}
@@ -418,7 +425,7 @@ function sim(budget,maxM,strategy,targetIdx){
 const expItem=e=>e.x?S.exps.find(x=>x.id===e.x):null;
 function overOf(k){const by={};let extra=0;
  for(const e of S.log){if(e.t!=='exp'||e.date.slice(0,7)!==k)continue;const it=expItem(e);if(it)by[it.id]=(by[it.id]||0)+e.a;else extra+=e.a}
- let items=0;for(const it of S.exps)items+=Math.max(0,(by[it.id]||0)-it.amount);
+ let items=0;for(const it of S.exps)items+=Math.max(0,(by[it.id]||0)-expM(it));
  return {extra,items,total:extra+items,by}}
 const sideMonthly=()=>S.s.sides.reduce((x,y)=>x+(y.freq==='m'?y.amount:y.amount*(S.s.days||26)),0);
 function plan(){
@@ -660,10 +667,17 @@ function renderLog(){
 }
 
 /* ---------- editors (expenses / one-offs) ---------- */
+const expLine=e=>e.freq==='d'?`${fmt(e.amount)} × ${fmt(e.days)} يوم = <b class="num">${fmt(expM(e))}</b> في الشهر`:'';
 function expEditor(host,list){
- host.innerHTML=list.map(e=>`<div class="lr"><input data-f="name" data-id="${e.id}" value="${esc(e.name)}" placeholder="البند" maxlength="40"><input data-f="amount" data-id="${e.id}" type="number" inputmode="numeric" value="${e.amount||''}" placeholder="المبلغ"><button type="button" data-act="rmExp" data-id="${e.id}" aria-label="حذف">✕</button></div>`).join('')+
+ host.innerHTML=list.map(e=>`<div class="er" data-row="${e.id}"><div class="a"><input data-f="name" data-id="${e.id}" value="${esc(e.name)}" placeholder="البند" maxlength="40" aria-label="البند"><input data-f="amount" data-id="${e.id}" type="number" inputmode="numeric" value="${e.amount||''}" placeholder="${e.freq==='d'?'في اليوم':'المبلغ'}" aria-label="المبلغ"><select data-f="freq" data-id="${e.id}" aria-label="يومي أو شهري"><option value="m"${e.freq!=='d'?' selected':''}>شهري</option><option value="d"${e.freq==='d'?' selected':''}>يومي</option></select><button type="button" data-act="rmExp" data-id="${e.id}" aria-label="حذف">✕</button></div>
+ ${e.freq==='d'?`<div class="b"><span>عدد الأيام في الشهر</span><input data-f="days" data-id="${e.id}" type="number" inputmode="numeric" min="1" max="31" value="${e.days||30}" aria-label="عدد الأيام في الشهر"><span class="m" data-line="${e.id}" style="margin:0;flex:1;text-align:end">${expLine(e)}</span></div>`:''}</div>`).join('')+
  `<div class="chipadd">${EXP_PRESETS.filter(p=>!list.some(e=>e.name===p)).map(p=>`<button type="button" data-act="addExp" data-n="${esc(p)}">+ ${esc(p)}</button>`).join('')}<button type="button" data-act="addExp" data-n="">+ بند تاني</button></div>`+
- `<div class="row mute"><span>الإجمالي</span><b class="num" style="color:var(--ink)">${fmt(list.reduce((x,e)=>x+e.amount,0))+cur()}</b></div>`}
+ `<div class="row mute"><span>الإجمالي في الشهر</span><b class="num expTot" style="color:var(--ink)">${fmt(list.reduce((x,e)=>x+expM(e),0))+cur()}</b></div>`}
+function expLive(e){const i=e.target;if(!i.dataset||!i.dataset.f||!i.dataset.id)return;const host=i.closest('#obExp,#expEd');if(!host)return;
+ readEditor(host,S.exps);if(i.dataset.f==='freq'&&e.type==='change'){expEditor(host,S.exps);return}
+ const it=S.exps.find(x=>x.id===i.dataset.id),ln=host.querySelector(`[data-line="${i.dataset.id}"]`);if(it&&ln)ln.innerHTML=expLine(it);
+ const tot=host.querySelector('.expTot');if(tot)tot.textContent=fmt(sumExps())+cur()}
+document.addEventListener('input',expLive);document.addEventListener('change',expLive);
 function oneEditor(host){const L=S.oneoffs.slice().sort((a,b)=>a.due.localeCompare(b.due));
  host.innerHTML=(L.length?'':'<p class="mute" style="margin:0 0 8px;font-size:13px">مصاريف بتيجي في وقت معين: مدارس، عيد، تأمين العربية… تقدر تقسّمها على كذا شهر عشان تحوّش لها.</p>')+L.map(o=>{const n=o.split?monthsBetween(o.from,o.to).length:0;
   return `<div class="oit"><span class="t"><b>${esc(o.name)}</b><small>السداد ${dLong(o.due)}${n?` · مقسّم من ${mName(o.from)} لـ ${mName(o.to)} (${fmt(o.amount/n)} في الشهر)`:''}</small></span><b class="num">${fmt(o.amount)}</b><button type="button" data-act="editOne" data-id="${o.id}" aria-label="تعديل">✎</button></div>`}).join('')+
@@ -677,7 +691,8 @@ function readSides(host){if(!host)return;host.querySelectorAll('[data-sf]').forE
 document.addEventListener('input',e=>{const i=e.target;if(!i.dataset||i.dataset.sf==null)return;const host=i.closest('#obSide,#sideEd');readSides(host);const tot=host.querySelector('.sideTot');if(tot)tot.textContent=fmt(sideMonthly())+cur()});
 document.addEventListener('change',e=>{const i=e.target;if(!i.dataset||i.dataset.sf==null)return;const host=i.closest('#obSide,#sideEd');readSides(host);const tot=host.querySelector('.sideTot');if(tot)tot.textContent=fmt(sideMonthly())+cur()});
 
-function readEditor(host,list){host.querySelectorAll('input[data-id]').forEach(i=>{const e=list.find(x=>x.id===i.dataset.id);if(!e)return;const f=i.dataset.f;e[f]=f==='amount'?Math.max(0,num(i.value)):i.value.trim()})}
+function readEditor(host,list){host.querySelectorAll('input[data-id],select[data-id]').forEach(i=>{const e=list.find(x=>x.id===i.dataset.id);if(!e)return;const f=i.dataset.f;
+ e[f]=f==='amount'?Math.max(0,num(i.value)):f==='days'?Math.min(31,Math.max(1,num(i.value)||30)):f==='freq'?(i.value==='d'?'d':'m'):i.value.trim()})}
 function fillSettings(){const s=S.s;$('s_name').value=s.name;$('s_cur').value=s.cur;$('s_salary').value=s.salary||'';$('s_days').value=s.days;
  expEditor($('expEd'),S.exps);oneEditor($('oneEd'));sidesEditor($('sideEd'));$('pinSw').checked=!!s.pin}
 function readSettings(){const s=S.s;s.name=$('s_name').value.trim().slice(0,30);s.cur=$('s_cur').value.trim()||'ج.م';s.salary=Math.max(0,num($('s_salary').value));readSides($('sideEd'));s.sides=s.sides.filter(x=>x.name);s.days=Math.min(31,Math.max(1,num($('s_days').value)||26));
@@ -715,8 +730,8 @@ function drawEntry(){
 }
 function expHint(c){const it=S.exps.find(x=>x.name===c);
  if(!it)return '<span class="neg">المصروف ده برا الميزانية، وهيتضاف على المطلوب تحصيله.</span>';
- const sp=overOf(mk(now())).by[it.id]||0,left=it.amount-sp;
- return left>0?`من مصاريفك الثابتة: فاضل في ميزانية «${esc(it.name)}» <b class="num">${fmt(left)}</b> من ${fmt(it.amount)}. مش هيزوّد المطلوب إلا لو عديتها.`:`<span class="neg">ميزانية «${esc(it.name)}» خلصت الشهر ده، فأي مصروف فيها هيزوّد المطلوب.</span>`}
+ const sp=overOf(mk(now())).by[it.id]||0,left=expM(it)-sp;
+ return left>0?`من مصاريفك الثابتة: فاضل في ميزانية «${esc(it.name)}» <b class="num">${fmt(left)}</b> من ${fmt(expM(it))}. مش هيزوّد المطلوب إلا لو عديتها.`:`<span class="neg">ميزانية «${esc(it.name)}» خلصت الشهر ده، فأي مصروف فيها هيزوّد المطلوب.</span>`}
 function snapE(){const a=$('eAmt'),d=$('eDate'),n=$('eNote');if(a)E.a=a.value;if(d)E.date=d.value;if(n)E.n=n.value}
 function saveEntry(){snapE();const a=num(E.a);if(!(a>0)){$('eAmt').focus();toast('اكتب المبلغ');return}
  if((E.t==='pay'||E.t==='charge')&&!E.d){toast('اختار الدين');return}
@@ -910,7 +925,7 @@ document.addEventListener('click',async e=>{
  case 'delLog':{const i=S.log.findIndex(x=>x.id===id);if(i<0)break;const[r]=S.log.splice(i,1);save();render();toast('اتمسحت الحركة',()=>{S.log.push(r);save();render()});break}
  case 'filt':filt=b.dataset.f;renderLog();break;
  case 'strat':S.s.strategy=b.dataset.s;save();render();break;
- case 'addExp':{const host=b.closest('#obExp')?$('obExp'):$('expEd');readEditor(host,S.exps);S.exps.push({id:uid(),name:b.dataset.n,amount:0});expEditor(host,S.exps);const ins=host.querySelectorAll('input[data-f=amount]');(b.dataset.n?ins[ins.length-1]:host.querySelectorAll('input[data-f=name]')[ins.length-1]).focus();break}
+ case 'addExp':{const host=b.closest('#obExp')?$('obExp'):$('expEd');readEditor(host,S.exps);S.exps.push({id:uid(),name:b.dataset.n,amount:0,freq:'m',days:30});expEditor(host,S.exps);const ins=host.querySelectorAll('input[data-f=amount]');(b.dataset.n?ins[ins.length-1]:host.querySelectorAll('input[data-f=name]')[ins.length-1]).focus();break}
  case 'rmExp':{const host=b.closest('#obExp')?$('obExp'):$('expEd');readEditor(host,S.exps);S.exps=S.exps.filter(x=>x.id!==id);expEditor(host,S.exps);break}
  case 'addOne':oneSheet(null);break;
  case 'saveSet':readSettings();save();fillSettings();render();toast('اتحفظت الإعدادات');break;
