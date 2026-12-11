@@ -550,27 +550,32 @@ function upcData(P){
  const data=months.map(m=>{
   const debts=sch.map(x=>{const r=x.rows.find(r=>r.k===m.k);return r?{d:x.d,amt:r.amt,left:r.amt-r.paid,paid:r.st==='paid'}:null}).filter(Boolean);
   const ones=S.oneoffs.filter(o=>o.due.slice(0,7)===m.k);
-  const inst=debts.reduce((x,y)=>x+(m.k===ck?y.left:y.amt),0),oneT=ones.reduce((x,o)=>x+o.amount,0);
-  return {m,debts,ones,inst,oneT,total:inst+oneT}});
+  const saves=S.oneoffs.map(o=>({o,amt:oneShare(o,m.k)})).filter(x=>x.amt>0.5);
+  const inst=debts.reduce((x,y)=>x+(m.k===ck?y.left:y.amt),0),saveT=saves.reduce((x,y)=>x+y.amt,0),oneT=ones.reduce((x,o)=>x+o.amount,0);
+  // what's on you this month = installments + what you should put aside for upcoming one-off expenses
+  return {m,debts,ones,saves,inst,saveT,oneT,total:inst+saveT}});
  return data}
 function renderUpcSum(P){const d=upcData(P),ck=mk(now());
  if(!S.debts.length&&!S.oneoffs.length){$('upcSum').innerHTML='<p class="mute" style="margin:0;font-size:14px">ضيف ديونك عشان يظهر المطلوب كل شهر.</p>';return}
  const all=d.reduce((x,y)=>x+y.total,0),mx=Math.max(1,...d.map(x=>x.total));
- $('upcSum').innerHTML=`<div class="us"><div><span>الباقي الشهر ده</span><b class="num">${fmt(d[0].total)}</b></div><div><span>${MON[pd(d[1].m.k+'-01').getMonth()]}</span><b class="num">${fmt(d[1].total)}</b></div><div><span>إجمالي ${fmt(d.length)} شهر</span><b class="num">${fmt(all)}</b></div></div>
+ $('upcSum').innerHTML=`<div class="us"><div><span>عليك الشهر ده</span><b class="num">${fmt(d[0].total)}</b></div><div><span>${MON[pd(d[1].m.k+'-01').getMonth()]}</span><b class="num">${fmt(d[1].total)}</b></div><div><span>إجمالي ${fmt(d.length)} شهر</span><b class="num">${fmt(all)}</b></div></div>
  <div class="spark" aria-hidden="true">${d.map(x=>`<i class="${x.oneT?'c':''}" style="height:${Math.max(4,x.total/mx*100)}%"></i>`).join('')}</div>
  <div class="row mute" style="font-size:12px;margin-top:4px"><span>${mName(d[0].m.k)}</span><span>${mName(d[d.length-1].m.k)}</span></div>`}
 function renderUpcoming(P){const t=now(),ck=mk(t),data=upcData(P);
  const all=data.reduce((x,y)=>x+y.total,0);
  if(!S.debts.length&&!S.oneoffs.length){$('upc').innerHTML='<p class="mute" style="margin:0;font-size:14px">ضيف ديونك عشان يظهر المطلوب كل شهر.</p>';return}
  const mx=Math.max(1,...data.map(x=>x.total));
- $('upc').innerHTML=`<p class="mute" style="font-size:13px;margin:0 0 10px">دوس على أي شهر يظهرلك تفاصيله. الأعمدة البرتقالي فيها مصروف استثنائي.</p><div class="row mute" style="margin-bottom:6px"><span>إجمالي الـ${fmt(data.length)} شهر الجايين</span><b class="num" style="color:var(--ink)">${fmt(all)+cur()}</b></div>`+data.map(x=>{const id='m'+x.m.k,open=openDues.has(id),need=x.m.need+(x.m.k===ck?P.over+P.extraPaid:0);
-  return `<details class="dd" data-id="${id}"${open?' open':''}><summary><span class="t"><b>${mName(x.m.k)}${x.m.k===ck?' <span class="pill amber">الشهر ده</span>':''}</b><span class="prog" style="display:block;margin:6px 0 0;height:6px"><i style="width:${x.total/mx*100}%;${x.oneT?'background:var(--amber)':''}"></i></span></span><span class="am"><b class="num">${fmt(x.total)}</b><small class="mute">${x.oneT?'فيه مصروف استثنائي':fmt(x.debts.length)+' قسط'}</small></span><svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></summary>
+ $('upc').innerHTML=`<p class="mute" style="font-size:13px;margin:0 0 10px">الرقم جنب كل شهر = الأقساط + اللي المفروض تحوّشه للمصاريف الاستثنائية. دوس على الشهر يظهرلك التفاصيل.</p><div class="row mute" style="margin-bottom:6px"><span>إجمالي الـ${fmt(data.length)} شهر الجايين</span><b class="num" style="color:var(--ink)">${fmt(all)+cur()}</b></div>`+data.map(x=>{const id='m'+x.m.k,open=openDues.has(id),need=x.m.need+(x.m.k===ck?P.over+P.extraPaid:0);
+  return `<details class="dd" data-id="${id}"${open?' open':''}><summary><span class="t"><b>${mName(x.m.k)}${x.m.k===ck?' <span class="pill amber">الشهر ده</span>':''}</b><span class="prog" style="display:block;margin:6px 0 0;height:6px"><i style="width:${x.total/mx*100}%;${x.oneT?'background:var(--amber)':''}"></i></span></span><span class="am"><b class="num">${fmt(x.total)}</b><small class="mute">أقساط ${fmt(x.inst)}${x.saveT?' + تحويش '+fmt(x.saveT):''}</small></span><svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></summary>
   <div class="sch">
-   ${x.debts.map(y=>`<div class="sr"><span><span class="dot" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${kindOf(y.d.kind).c};margin-inline-end:6px"></span>${esc(y.d.name)} ${y.paid?'<span class="pill green">اتدفع</span>':''}</span><b class="num ${y.paid?'pos':''}">${fmt(y.amt)}</b><span></span></div>`).join('')}
-   ${x.ones.map(o=>`<div class="sr"><span>${esc(o.name)} <span class="pill amber">استثنائي، يوم ${fmt(pd(o.due).getDate())} ${MON[pd(o.due).getMonth()]}</span></span><b class="num">${fmt(o.amount)}</b><span></span></div>`).join('')}
-   ${!x.debts.length&&!x.ones.length?'<p class="mute" style="font-size:13px">مفيش أقساط الشهر ده.</p>':''}
-   <div class="tot"><span>إجمالي المطلوب سداده${x.m.k===ck?' (الباقي)':''}</span><b class="num" style="color:var(--ink)">${fmt(x.total)}</b></div>
-   <div class="tot" style="border-top:1px solid var(--line)"><span>+ مصاريف ثابتة ${fmt(x.m.fx)} ${x.m.o?'+ تحويش للاستثنائي '+fmt(x.m.o):''} − المرتب ${fmt(S.s.salary)}</span></div>
+   <div class="tot"><b style="color:var(--ink)">الأقساط</b><b class="num" style="color:var(--ink)">${fmt(x.inst)}</b></div>
+   ${x.debts.map(y=>`<div class="sr"><span><span class="dot" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${kindOf(y.d.kind).c};margin-inline-end:6px"></span>${esc(y.d.name)} ${y.paid?'<span class="pill green">اتدفع</span>':''}</span><b class="num ${y.paid?'pos':''}">${fmt(y.amt)}</b><span></span></div>`).join('')||'<p class="mute" style="font-size:13px;margin:4px 0">مفيش أقساط.</p>'}
+   ${x.saves.length?`<div class="tot" style="border-top:1px solid var(--line)"><b style="color:var(--ink)">تحوّش للمصاريف الاستثنائية</b><b class="num" style="color:var(--ink)">${fmt(x.saveT)}</b></div>
+   ${x.saves.map(y=>`<div class="sr"><span>${esc(y.o.name)} <span class="pill amber">ميعاده ${fmt(pd(y.o.due).getDate())} ${MON[pd(y.o.due).getMonth()]}</span></span><b class="num">${fmt(y.amt)}</b><span></span></div>`).join('')}`:''}
+   ${x.ones.map(o=>`<p class="mute" style="font-size:12px;margin:6px 0">الشهر ده ميعاد دفع «${esc(o.name)}» بـ ${fmt(o.amount)}، من اللي حوّشته.</p>`).join('')}
+   <div class="tot" style="border-top:2px solid var(--line);padding-top:10px"><b style="color:var(--ink)">عليك الشهر ده${x.m.k===ck?' (الباقي)':''}</b><b class="num" style="color:var(--ink);font-size:17px">${fmt(x.total)}</b></div>
+   <div class="tot"><span>+ مصاريف ثابتة</span><span class="num">${fmt(x.m.fx)}</span></div>
+   <div class="tot"><span>− المرتب</span><span class="num">${fmt(S.s.salary)}</span></div>
    <div class="tot"><span>${need>0?'المطلوب تحصيله':'الفائض'}</span><b class="num ${need>0?'neg':'pos'}">${need>0?fmt(need):'+'+fmt(-need)}</b></div>
   </div></details>`}).join('');
 }
