@@ -36,6 +36,11 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 header.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(var(--st) + 12px) 18px 8px;display:flex;align-items:center;justify-content:space-between;gap:10px}
 header.top h1{font-size:22px;margin:0;font-weight:700;line-height:1.2}
 header.top .sub{font-size:13px;color:var(--mute)}
+.upl{display:block;width:100%;text-align:start;cursor:pointer}
+.upl .uh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}.upl .uh b{font-size:15px;font-weight:600;color:var(--mute)}.upl .uh svg{color:var(--pri2)}
+.upl .us{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.upl .us span{display:block;font-size:12px;color:var(--mute)}.upl .us b{font-size:17px}
+.spark{display:flex;align-items:flex-end;gap:3px;height:44px;margin-top:12px}.spark i{flex:1;background:var(--pri);border-radius:3px 3px 0 0;min-height:3px;opacity:.85}.spark i.c{background:var(--amber)}
+.backbtn{width:44px;height:44px;border-radius:14px;background:var(--sf);display:none;place-content:center;color:var(--ink)}.backbtn.on{display:grid}
 .lockbtn{width:44px;height:44px;border-radius:14px;background:var(--sf);display:none;place-content:center;color:var(--mute)}
 .lockbtn.on{display:grid}
 main{max-width:640px;margin:0 auto;padding:0 16px calc(112px + var(--sb))}
@@ -54,7 +59,8 @@ main{max-width:640px;margin:0 auto;padding:0 16px calc(112px + var(--sb))}
 .pill.green{background:color-mix(in srgb,var(--green) 15%,transparent);color:var(--green)}
 </style>
 <header class="top">
-  <div><h1 id="title">سداد</h1><div class="sub" id="sub"></div></div>
+  <button class="backbtn" id="backBtn" aria-label="رجوع"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button>
+  <div style="flex:1"><h1 id="title">سداد</h1><div class="sub" id="sub"></div></div>
   <button class="lockbtn" id="lockNow" aria-label="قفل التطبيق"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
 </header>
 
@@ -120,7 +126,7 @@ main{max-width:640px;margin:0 auto;padding:0 16px calc(112px + var(--sb))}
     <div class="prog"><i id="gBar" style="width:0"></i></div>
     <div class="row mute"><span id="gLeft"></span><span id="gDays"></span></div>
   </div>
-  <div class="card"><h2>المطلوب سداده في الشهور الجاية <span class="mute" style="font-size:12px;font-weight:400">دوس على الشهر</span></h2><div id="upc"></div></div>
+  <button type="button" class="card upl" data-v="upc" aria-label="المطلوب سداده في الشهور الجاية"><div class="uh"><b>المطلوب سداده في الشهور الجاية</b><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></div><div id="upcSum"></div></button>
   <div class="card"><h2>مواعيد السداد <span class="mute" style="font-size:12px;font-weight:400">دوس على الدين يظهر جدوله</span></h2><div id="dues"></div></div>
   <div class="card"><h2 id="mTitle">الشهر ده</h2><div id="month"></div></div>
   <div class="card"><h2>ملاحظات ذكية</h2><div id="insights"></div></div>
@@ -144,6 +150,10 @@ main{max-width:640px;margin:0 auto;padding:0 16px calc(112px + var(--sb))}
 .bars .b i{display:block;height:100%}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin-top:6px}.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:4px;background:var(--c)}
 </style>
+<section class="view" id="v-upc">
+  <div class="card"><div id="upc"></div></div>
+</section>
+
 <section class="view" id="v-debts">
   <div id="debtList"></div>
   <button class="btn ghost" data-act="newDebt" style="margin-top:12px">+ إضافة دين أو كارت أو تطبيق</button>
@@ -449,12 +459,13 @@ function plan(){
 }
 
 /* ---------- navigation ---------- */
-const TITLES={home:'سداد',debts:'ديونك',log:'السجل',set:'الإعدادات'};
+const TITLES={upc:'الشهور الجاية',home:'سداد',debts:'ديونك',log:'السجل',set:'الإعدادات'};
 let view='home';
-function go(v){view=v;document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
+function go(v,fromHash){if(!fromHash){if(v==='upc'&&location.hash!=='#months')history.pushState(null,'','#months');else if(v!=='upc'&&location.hash==='#months')history.replaceState(null,'',location.pathname+location.search)}view=v;$('backBtn').classList.toggle('on',v==='upc');document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
  document.querySelectorAll('nav.tabs [data-v]').forEach(b=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
  if(v==='set')fillSettings();render();window.scrollTo(0,0)}
 
+window.addEventListener('popstate',()=>{if(location.hash==='#months'){if(view!=='upc')go('upc',true)}else if(view==='upc')go('home',true)});
 /* ---------- render ---------- */
 function render(){
  const s=S.s,t=now(),td=ymd(t),ck=mk(t),P=plan();
@@ -462,6 +473,7 @@ function render(){
  $('sub').textContent=t.toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'});
  $('lockNow').classList.toggle('on',!!s.pin);
  if(view==='home')renderHome(P,td,ck);
+ if(view==='upc')renderUpcoming(P);
  if(view==='debts')renderDebts(P);
  if(view==='log')renderLog();
 }
@@ -508,7 +520,7 @@ function renderHome(P,td,ck){
  $('gBar').style.width=Math.min(100,G?paid/G*100:0)+'%';
  $('gLeft').textContent='فاضل '+fmt(P.total)+cur();
  $('gDays').textContent=fmt(G?paid/G*100:0)+'٪';
- renderDues();renderUpcoming(P);
+ renderDues();renderUpcSum(P);
  $('mTitle').textContent=mName(ck);
  const inc=sum(e=>e.t==='inc'&&e.c!=='مرتب'&&e.date.slice(0,7)===ck),pays=sum(e=>e.t==='pay'&&e.date.slice(0,7)===ck);
  $('month').innerHTML=[
@@ -532,19 +544,27 @@ function schedule(d){const t=now(),ck=mk(t),td=ymd(t),mStart=ck+'-01';
   b=Math.max(0,b-Math.max(0,a0-paidM))}
  for(let i=Math.max(1,s0);b>0.5&&i<240;i++){b+=b*d.apr/1200;const p=Math.min(b,d.min);b-=p;const k=mk(addM(t,i));rows.push({k,amt:p,paid:0,date:dayOf(k),st:'next'})}
  return rows}
-function renderUpcoming(P){
- const t=now(),ck=mk(t),months=P.months;
+function upcData(P){
+ const ck=mk(now()),months=P.months;
  const sch=S.debts.filter(d=>balanceOf(d)>0).map(d=>({d,rows:schedule(d)}));
  const data=months.map(m=>{
   const debts=sch.map(x=>{const r=x.rows.find(r=>r.k===m.k);return r?{d:x.d,amt:r.amt,left:r.amt-r.paid,paid:r.st==='paid'}:null}).filter(Boolean);
   const ones=S.oneoffs.filter(o=>o.due.slice(0,7)===m.k);
   const inst=debts.reduce((x,y)=>x+(m.k===ck?y.left:y.amt),0),oneT=ones.reduce((x,o)=>x+o.amount,0);
   return {m,debts,ones,inst,oneT,total:inst+oneT}});
+ return data}
+function renderUpcSum(P){const d=upcData(P),ck=mk(now());
+ if(!S.debts.length&&!S.oneoffs.length){$('upcSum').innerHTML='<p class="mute" style="margin:0;font-size:14px">ضيف ديونك عشان يظهر المطلوب كل شهر.</p>';return}
+ const all=d.reduce((x,y)=>x+y.total,0),mx=Math.max(1,...d.map(x=>x.total));
+ $('upcSum').innerHTML=`<div class="us"><div><span>الباقي الشهر ده</span><b class="num">${fmt(d[0].total)}</b></div><div><span>${MON[pd(d[1].m.k+'-01').getMonth()]}</span><b class="num">${fmt(d[1].total)}</b></div><div><span>إجمالي ${fmt(d.length)} شهر</span><b class="num">${fmt(all)}</b></div></div>
+ <div class="spark" aria-hidden="true">${d.map(x=>`<i class="${x.oneT?'c':''}" style="height:${Math.max(4,x.total/mx*100)}%"></i>`).join('')}</div>
+ <div class="row mute" style="font-size:12px;margin-top:4px"><span>${mName(d[0].m.k)}</span><span>${mName(d[d.length-1].m.k)}</span></div>`}
+function renderUpcoming(P){const t=now(),ck=mk(t),data=upcData(P);
  const all=data.reduce((x,y)=>x+y.total,0);
  if(!S.debts.length&&!S.oneoffs.length){$('upc').innerHTML='<p class="mute" style="margin:0;font-size:14px">ضيف ديونك عشان يظهر المطلوب كل شهر.</p>';return}
  const mx=Math.max(1,...data.map(x=>x.total));
- $('upc').innerHTML=`<div class="row mute" style="margin-bottom:6px"><span>إجمالي الـ${fmt(data.length)} شهر الجايين</span><b class="num" style="color:var(--ink)">${fmt(all)+cur()}</b></div>`+data.map(x=>{const id='m'+x.m.k,open=openDues.has(id),need=x.m.need+(x.m.k===ck?P.over+P.extraPaid:0);
-  return `<details class="dd" data-id="${id}"${open?' open':''}><summary><span class="t"><b>${mName(x.m.k)}${x.m.k===ck?' <span class="pill amber">الشهر ده</span>':''}</b><span class="prog" style="display:block;margin:6px 0 0;height:6px"><i style="width:${x.total/mx*100}%"></i></span></span><span class="am"><b class="num">${fmt(x.total)}</b><small class="mute">${x.oneT?'فيه مصروف استثنائي':fmt(x.debts.length)+' قسط'}</small></span><svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></summary>
+ $('upc').innerHTML=`<p class="mute" style="font-size:13px;margin:0 0 10px">دوس على أي شهر يظهرلك تفاصيله. الأعمدة البرتقالي فيها مصروف استثنائي.</p><div class="row mute" style="margin-bottom:6px"><span>إجمالي الـ${fmt(data.length)} شهر الجايين</span><b class="num" style="color:var(--ink)">${fmt(all)+cur()}</b></div>`+data.map(x=>{const id='m'+x.m.k,open=openDues.has(id),need=x.m.need+(x.m.k===ck?P.over+P.extraPaid:0);
+  return `<details class="dd" data-id="${id}"${open?' open':''}><summary><span class="t"><b>${mName(x.m.k)}${x.m.k===ck?' <span class="pill amber">الشهر ده</span>':''}</b><span class="prog" style="display:block;margin:6px 0 0;height:6px"><i style="width:${x.total/mx*100}%;${x.oneT?'background:var(--amber)':''}"></i></span></span><span class="am"><b class="num">${fmt(x.total)}</b><small class="mute">${x.oneT?'فيه مصروف استثنائي':fmt(x.debts.length)+' قسط'}</small></span><svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></summary>
   <div class="sch">
    ${x.debts.map(y=>`<div class="sr"><span><span class="dot" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${kindOf(y.d.kind).c};margin-inline-end:6px"></span>${esc(y.d.name)} ${y.paid?'<span class="pill green">اتدفع</span>':''}</span><b class="num ${y.paid?'pos':''}">${fmt(y.amt)}</b><span></span></div>`).join('')}
    ${x.ones.map(o=>`<div class="sr"><span>${esc(o.name)} <span class="pill amber">استثنائي، يوم ${fmt(pd(o.due).getDate())} ${MON[pd(o.due).getMonth()]}</span></span><b class="num">${fmt(o.amount)}</b><span></span></div>`).join('')}
@@ -849,6 +869,7 @@ $('pad').onclick=async e=>{const b=e.target.closest('[data-k]');if(!b)return;con
   else if(p===pinFirst){S.s.pin=await hash(p);save();$('lock').classList.remove('on');toast('القفل اتفعّل');render()}
   else{pinFirst='';pinBuf='';$('lockT').textContent='مش متطابقين، اختار تاني';setTimeout(dots,150)}}};
 $('pinSw').onchange=e=>{if(e.target.checked)showLock('set');else{S.s.pin=null;save();toast('القفل اتلغى');render()}};
+$('backBtn').onclick=()=>{if(location.hash==='#months'&&history.length>1)history.back();else go('home')};
 $('lockNow').onclick=()=>S.s.pin&&showLock('unlock');
 let lastHidden=0;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)lastHidden=Date.now();else{if(S.s.pin&&lastHidden&&Date.now()-lastHidden>60000)showLock('unlock');render()}});
@@ -914,6 +935,7 @@ if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.ser
 /* ---------- start ---------- */
 load();
 if(!S.setup)openOb();
+if(location.hash==='#months'&&S.setup){view='upc';document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-upc'));$('backBtn').classList.add('on')}
 if(S.s.pin)showLock('unlock');
 render();
 }
