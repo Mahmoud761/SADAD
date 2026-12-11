@@ -120,6 +120,7 @@ main{max-width:640px;margin:0 auto;padding:0 16px calc(112px + var(--sb))}
     <div class="prog"><i id="gBar" style="width:0"></i></div>
     <div class="row mute"><span id="gLeft"></span><span id="gDays"></span></div>
   </div>
+  <div class="card"><h2>المطلوب سداده في الشهور الجاية <span class="mute" style="font-size:12px;font-weight:400">دوس على الشهر</span></h2><div id="upc"></div></div>
   <div class="card"><h2>مواعيد السداد <span class="mute" style="font-size:12px;font-weight:400">دوس على الدين يظهر جدوله</span></h2><div id="dues"></div></div>
   <div class="card"><h2 id="mTitle">الشهر ده</h2><div id="month"></div></div>
   <div class="card"><h2>ملاحظات ذكية</h2><div id="insights"></div></div>
@@ -507,7 +508,7 @@ function renderHome(P,td,ck){
  $('gBar').style.width=Math.min(100,G?paid/G*100:0)+'%';
  $('gLeft').textContent='فاضل '+fmt(P.total)+cur();
  $('gDays').textContent=fmt(G?paid/G*100:0)+'٪';
- renderDues();
+ renderDues();renderUpcoming(P);
  $('mTitle').textContent=mName(ck);
  const inc=sum(e=>e.t==='inc'&&e.c!=='مرتب'&&e.date.slice(0,7)===ck),pays=sum(e=>e.t==='pay'&&e.date.slice(0,7)===ck);
  $('month').innerHTML=[
@@ -531,6 +532,28 @@ function schedule(d){const t=now(),ck=mk(t),td=ymd(t),mStart=ck+'-01';
   b=Math.max(0,b-Math.max(0,a0-paidM))}
  for(let i=Math.max(1,s0);b>0.5&&i<240;i++){b+=b*d.apr/1200;const p=Math.min(b,d.min);b-=p;const k=mk(addM(t,i));rows.push({k,amt:p,paid:0,date:dayOf(k),st:'next'})}
  return rows}
+function renderUpcoming(P){
+ const t=now(),ck=mk(t),months=P.months;
+ const sch=S.debts.filter(d=>balanceOf(d)>0).map(d=>({d,rows:schedule(d)}));
+ const data=months.map(m=>{
+  const debts=sch.map(x=>{const r=x.rows.find(r=>r.k===m.k);return r?{d:x.d,amt:r.amt,left:r.amt-r.paid,paid:r.st==='paid'}:null}).filter(Boolean);
+  const ones=S.oneoffs.filter(o=>o.due.slice(0,7)===m.k);
+  const inst=debts.reduce((x,y)=>x+(m.k===ck?y.left:y.amt),0),oneT=ones.reduce((x,o)=>x+o.amount,0);
+  return {m,debts,ones,inst,oneT,total:inst+oneT}});
+ const all=data.reduce((x,y)=>x+y.total,0);
+ if(!S.debts.length&&!S.oneoffs.length){$('upc').innerHTML='<p class="mute" style="margin:0;font-size:14px">ضيف ديونك عشان يظهر المطلوب كل شهر.</p>';return}
+ const mx=Math.max(1,...data.map(x=>x.total));
+ $('upc').innerHTML=`<div class="row mute" style="margin-bottom:6px"><span>إجمالي الـ${fmt(data.length)} شهر الجايين</span><b class="num" style="color:var(--ink)">${fmt(all)+cur()}</b></div>`+data.map(x=>{const id='m'+x.m.k,open=openDues.has(id),need=x.m.need+(x.m.k===ck?P.over+P.extraPaid:0);
+  return `<details class="dd" data-id="${id}"${open?' open':''}><summary><span class="t"><b>${mName(x.m.k)}${x.m.k===ck?' <span class="pill amber">الشهر ده</span>':''}</b><span class="prog" style="display:block;margin:6px 0 0;height:6px"><i style="width:${x.total/mx*100}%"></i></span></span><span class="am"><b class="num">${fmt(x.total)}</b><small class="mute">${x.oneT?'فيه مصروف استثنائي':fmt(x.debts.length)+' قسط'}</small></span><svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></summary>
+  <div class="sch">
+   ${x.debts.map(y=>`<div class="sr"><span><span class="dot" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${kindOf(y.d.kind).c};margin-inline-end:6px"></span>${esc(y.d.name)} ${y.paid?'<span class="pill green">اتدفع</span>':''}</span><b class="num ${y.paid?'pos':''}">${fmt(y.amt)}</b><span></span></div>`).join('')}
+   ${x.ones.map(o=>`<div class="sr"><span>${esc(o.name)} <span class="pill amber">استثنائي، يوم ${fmt(pd(o.due).getDate())} ${MON[pd(o.due).getMonth()]}</span></span><b class="num">${fmt(o.amount)}</b><span></span></div>`).join('')}
+   ${!x.debts.length&&!x.ones.length?'<p class="mute" style="font-size:13px">مفيش أقساط الشهر ده.</p>':''}
+   <div class="tot"><span>إجمالي المطلوب سداده${x.m.k===ck?' (الباقي)':''}</span><b class="num" style="color:var(--ink)">${fmt(x.total)}</b></div>
+   <div class="tot" style="border-top:1px solid var(--line)"><span>+ مصاريف ثابتة ${fmt(x.m.fx)} ${x.m.o?'+ تحويش للاستثنائي '+fmt(x.m.o):''} − المرتب ${fmt(S.s.salary)}</span></div>
+   <div class="tot"><span>${need>0?'المطلوب تحصيله':'الفائض'}</span><b class="num ${need>0?'neg':'pos'}">${need>0?fmt(need):'+'+fmt(-need)}</b></div>
+  </div></details>`}).join('');
+}
 function renderDues(){
  const L=S.debts.filter(d=>balanceOf(d)>0).map(d=>{const sc=schedule(d);return {d,sc,first:sc.find(r=>r.st!=='paid')}});
  const rank=x=>!x.first?3:x.first.st==='late'?0:x.first.st==='now'?1:2;
