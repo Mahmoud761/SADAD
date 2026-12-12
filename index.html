@@ -427,6 +427,19 @@ function overOf(k,before){const by={};let extra=0;
  for(const e of S.log){if(e.t!=='exp'||e.date.slice(0,7)!==k||(before&&e.date>=before))continue;const it=expItem(e);if(it)by[it.id]=(by[it.id]||0)+e.a;else extra+=e.a}
  let items=0;for(const it of S.exps)items+=Math.max(0,(by[it.id]||0)-expM(it));
  return {extra,items,total:extra+items,by}}
+/* what was left uncollected in past months rolls into the next one (a month that ended with a surplus carries nothing) */
+function carryIn(ck){const s=S.s,st=s.start||ymd(now());let k=st.slice(0,7),carry=0,n=0;
+ while(k<ck&&n++<120){const mS=k+'-01',nx=mk(addM(pd(mS),1))+'-01';
+  let inst=0,extra=0;
+  for(const d of S.debts){if(d.created&&d.created.slice(0,7)>k)continue;
+   const pays=S.log.filter(e=>e.d===d.id&&e.t==='pay'&&e.date>=mS&&e.date<nx),pm=pays.reduce((x,e)=>x+e.a,0),pfs=pays.filter(e=>e.fs).reduce((x,e)=>x+e.a,0);
+   let b=d.start;for(const e of S.log)if(e.d===d.id&&e.date<mS){if(e.t==='pay')b-=e.a;else if(e.t==='charge')b+=e.a;else if(e.t==='adj')b+=e.delta||0}
+   const due=d.from&&d.from.slice(0,7)>k?0:Math.min(d.min||0,Math.max(0,b));inst+=due;extra+=pfs+Math.max(0,pm-pfs-due)}
+  const sd=pd(st);let frac=1;if(k===st.slice(0,7)&&sd.getDate()>1)frac=(dim(sd)-sd.getDate()+1)/dim(sd);
+  const side=S.log.filter(e=>e.t==='inc'&&e.c!=='مرتب'&&e.date>=mS&&e.date<nx).reduce((x,e)=>x+e.a,0);
+  carry=Math.max(0,(sumExps()+inst+oneoffIn(k)-s.salary)*frac+overOf(k).total+extra-side+carry);
+  k=nx.slice(0,7)}
+ return carry}
 const sideMonthly=()=>S.s.sides.reduce((x,y)=>x+(y.freq==='m'?y.amount:y.amount*(S.s.days||26)),0);
 function plan(){
  const s=S.s,t=now(),ck=mk(t),td=ymd(t),mStart=ck+'-01';
@@ -443,7 +456,7 @@ function plan(){
  const needFull=fixedExp+instNow+oneNow-s.salary;
  // first month of using the app counts only the days that are left in it
  const st=pd(s.start||td);let frac=1;if(mk(st)===ck&&st.getDate()>1)frac=(dim(t)-st.getDate()+1)/dim(t);
- const needRaw=needFull*frac,needMonth=Math.max(0,needRaw);
+ const carry=carryIn(ck),needRaw=needFull*frac+carry,needMonth=Math.max(0,needRaw);
  const isSide=e=>e.t==='inc'&&e.c!=='مرتب';
  const sideMonthBefore=S.log.filter(e=>isSide(e)&&e.date>=mStart&&e.date<td).reduce((x,e)=>x+e.a,0);
  const sideToday=S.log.filter(e=>isSide(e)&&e.date===td).reduce((x,e)=>x+e.a,0);
@@ -457,7 +470,7 @@ function plan(){
  const sideExp=sideMonthly();
  const base=sim(mins,600,s.strategy,0);
  const months=[];let one12=0;
- for(let i=0;i<12;i++){const k=mk(addM(t,i)),o=oneoffIn(k),inst=i===0?instNow:(base.monthly[i]||0);one12+=o;months.push({k,o,inst,fx:fixedExp,need:fixedExp+inst+o-s.salary})}
+ for(let i=0;i<12;i++){const k=mk(addM(t,i)),o=oneoffIn(k),inst=i===0?instNow:(base.monthly[i]||0);one12+=o;months.push({k,o,inst,fx:fixedExp,need:fixedExp+inst+o-s.salary+(i===0?carry:0)})}
  const budget=Math.max(mins,s.salary+sideExp-fixedExp-one12/12);
  const withSide=budget>mins+1?sim(budget,600,s.strategy,0):null;
  const alt=withSide&&budget>mins+1?sim(budget,600,s.strategy==='snowball'?'avalanche':'snowball',0):null;
@@ -465,7 +478,7 @@ function plan(){
  const noInst=S.debts.filter(d=>balanceOf(d)>0&&!d.min);
  const collected=sideMonthBefore+sideToday,surplus=Math.max(0,collected-(needRaw+over+extraPaid));
  const target=order(S.debts.filter(d=>!d.fixed&&balanceOf(d)>0).map(d=>({d,b:balanceOf(d),apr:d.apr})),s.strategy)[0];
- return {left,overToday,extraPaid,needRaw,surplus,target:target?target.d:null,ov,total,mins,instNow,fixedExp,oneNow,needFull,needMonth,daily,sideToday,sideMonthBefore,expMonth,budgetMonth,over,workLeft,sideExp,base,withSide,alt,budget,months,dailyInterest,noInst};
+ return {carry,left,overToday,extraPaid,needRaw,surplus,target:target?target.d:null,ov,total,mins,instNow,fixedExp,oneNow,needFull,needMonth,daily,sideToday,sideMonthBefore,expMonth,budgetMonth,over,workLeft,sideExp,base,withSide,alt,budget,months,dailyInterest,noInst};
 }
 
 /* ---------- navigation ---------- */
@@ -535,6 +548,7 @@ function renderHome(P,td,ck){
  const inc=sum(e=>e.t==='inc'&&e.c!=='مرتب'&&e.date.slice(0,7)===ck),pays=sum(e=>e.t==='pay'&&e.date.slice(0,7)===ck);
  $('month').innerHTML=[
   P.surplus>0?['الفائض في الشهر','+'+fmt(P.surplus)+cur(),'pos']:['المطلوب تحصيله في الشهر',fmt(P.needMonth+P.over+P.extraPaid)+cur(),''],
+  P.carry>0?['متأخر من الشهور اللي فاتت',fmt(P.carry)+cur(),'neg']:null,
   ['حصّلت',fmt(inc)+cur(),'pos'],
   ['المصروف / الميزانية',fmt(P.expMonth)+' / '+fmt(P.budgetMonth),''],
   ['اتضاف على المطلوب (مصاريف زيادة)',fmt(P.over)+cur(),P.over>0?'neg':''],
