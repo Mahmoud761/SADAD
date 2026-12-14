@@ -463,9 +463,9 @@ function plan(){
  const expMonth=S.log.filter(e=>e.t==='exp'&&e.date>=mStart).reduce((x,e)=>x+e.a,0);
  const budgetMonth=fixedExp+oneNow,ov=overOf(ck),over=ov.total;
  const daysLeftM=dim(t)-t.getDate()+1,workLeft=Math.max(1,daysLeftM*(s.days||26)/dim(t));
- // today's goal = share of what was left before today + today's extra spending in full; it goes down with every collection today
+ // today's goal = what's left of the month (extra spending included) split over the remaining work days; it goes down with every collection today
  const overToday=Math.max(0,over-overOf(ck,td).total);
- const daily=Math.max(0,needMonth+over-overToday+extraPaid-sideMonthBefore)/workLeft+overToday;
+ const daily=Math.max(0,needMonth+over+extraPaid-sideMonthBefore)/workLeft;
  const left=Math.max(0,daily-sideToday);
  const sideExp=sideMonthly();
  const base=sim(mins,600,s.strategy,0);
@@ -518,7 +518,7 @@ function renderHome(P,td,ck){
   $('hMonL').textContent='المطلوب في الشهر';
   $('hLbl').textContent=P.sideToday>0?'الباقي تحصيله النهارده':'المطلوب تحصيله النهارده';
   $('hBig').textContent=fmt(P.left)+cur();
-  $('hSub').textContent=(P.sideToday>0||P.overToday>0?'هدف النهارده '+fmt(P.daily)+(P.overToday>0?' (منه '+fmt(P.overToday)+' مصاريف زيادة النهارده)':'')+' — حصّلت '+fmt(P.sideToday)+' · ':'')+'فاضل حوالي '+fmt(P.workLeft)+' يوم شغل في الشهر ده';
+  $('hSub').textContent=(P.sideToday>0||P.overToday>0?'هدف النهارده '+fmt(P.daily)+' — حصّلت '+fmt(P.sideToday)+' · ':'')+'فاضل حوالي '+fmt(P.workLeft)+' يوم شغل في الشهر ده';
   const pct=P.daily>0?Math.min(1,P.sideToday/P.daily):1;setRing(pct);
   m.style.display='block';
   if(P.needMonth+P.over<=P.sideMonthBefore&&P.daily<=0){hero.classList.add('ok');m.textContent=P.needFull<=0?'دخلك الثابت مغطي مصاريفك وأقساطك الشهر ده. أي دخل زيادة بيقرّب ميعاد خلاصك.':'حصّلت المطلوب للشهر ده. أي زيادة بتقرّب ميعاد خلاصك.'}
